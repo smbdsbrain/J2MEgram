@@ -91,7 +91,7 @@ $ErrorActionPreference = "Stop"
 # Single source of truth for the released version. .github/workflows/release.yml
 # reads this line and refuses to publish if it disagrees with the git tag, so a
 # mistyped tag cannot ship a JAD whose MIDlet-Version is wrong.
-$AppVersion = "1.6.0"
+$AppVersion = "1.6.1"
 $AppVendor  = "smbdsbrain"
 
 $MidletClass = @{
@@ -540,6 +540,17 @@ foreach ($lib in ($bootCp -split [regex]::Escape($PathSep))) {
     if ($lib) { $pgArgs += @("-libraryjars", $lib) }
 }
 if ($Release) { $pgArgs += @("-optimizationpasses", "3") }
+if ($Target -eq 'tg') {
+    # The folder E2E driver reads this build-specific map from the ignored build tree.
+    $mappingDir = Join-RepoPath 'build' 'obfuscation'
+    $mapping = Join-Path $mappingDir "$ArtifactName.map"
+    if ($Release) {
+        New-Item -ItemType Directory -Force -Path $mappingDir | Out-Null
+        $pgArgs += @('-printmapping', $mapping)
+    } elseif (Test-Path -LiteralPath $mapping -PathType Leaf) {
+        Remove-Item -LiteralPath $mapping
+    }
+}
 
 # ProGuard 7 needs Java 8+; prefer JDK 8 so it sees the same runtime as javac,
 # fall back to whatever java is on PATH.

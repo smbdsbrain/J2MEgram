@@ -95,18 +95,18 @@ class CommandTest(unittest.TestCase):
 
 
 class PinnedSchemaTest(unittest.TestCase):
-    def test_committed_layer_225_source_reproduces_json(self):
+    def test_committed_layer_234_source_reproduces_json(self):
         module = load_module()
         source = ROOT / "schema" / "api.tl"
         output = ROOT / "schema" / "api.json"
         self.assertEqual(
-            "aa21644954119b6b8be10c839c24cbbeff389d7158f65a5a0419887014f89a93",
+            "4f9282f98a5c4044abcbec290143e62ba744a0dcb48b2f5d2f37f7af15b7d454",
             hashlib.sha256(source.read_bytes()).hexdigest())
         rendered = module.render_tl(source.read_text(encoding="utf-8"))
         self.assertEqual(output.read_bytes(), rendered)
         schema = json.loads(rendered.decode("utf-8"))
-        self.assertEqual(1573, len(schema["constructors"]))
-        self.assertEqual(782, len(schema["methods"]))
+        self.assertEqual(1757, len(schema["constructors"]))
+        self.assertEqual(878, len(schema["methods"]))
 
 
 if __name__ == "__main__":

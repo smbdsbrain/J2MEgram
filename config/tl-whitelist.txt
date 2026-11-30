@@ -597,6 +597,7 @@ channels.channelParticipant.chats
 channels.channelParticipant.users
 messages.invitedUsers.updates
 messages.invitedUsers.missing_invitees
+messages.chatInviteJoinResultOk.updates
 missingInvitee.user_id
 missingInvitee.premium_would_allow_invite
 missingInvitee.premium_required_for_pm

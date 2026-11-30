@@ -15,7 +15,7 @@ import tg.tl.TlParser;
 import tg.tl.TlReader;
 import tg.tl.TlWriter;
 
-/** Layer-225 rights preservation and P3 administration wire shapes. */
+/** Rights preservation and community administration wire shapes. */
 public final class CommunityAdministrationTest implements Test
 {
     public String name() { return "community/advanced-admin-wire"; }

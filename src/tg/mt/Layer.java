@@ -9,9 +9,8 @@ import tg.app.BuildInfo;
  * <h3>Layer</h3>
  * The layer number pins which schema the server should interpret our requests
  * against. It must match the schema the generated TL classes came from -
- * tools/generate-tl.py writes the value it used into
- * {@code generated/tg/api/GeneratedLayer.java}, and this constant is checked
- * against it at build time.
+ * tools/generate-tl.py copies this value into {@code Api.LAYER}, and
+ * tools/check-schema-drift.py checks the upstream TL layer marker against it.
  *
  * Raising it is never automatic: a new layer can change constructor ids of
  * types we already parse, so it happens together with a regeneration and a
@@ -27,10 +26,9 @@ import tg.app.BuildInfo;
 public final class Layer
 {
     /**
-     * Must equal the layer of the schema in schema/api.json.
-     * Verified by tools/verify-tl-ids.py.
+     * Must equal the layer marked in schema/api.tl, the source of api.json.
      */
-    public static final int LAYER = 225;
+    public static final int LAYER = 234;
 
     public static final String DEVICE_MODEL = "Java ME";
     public static final String SYSTEM_VERSION = "MIDP-2.0 CLDC-1.1";

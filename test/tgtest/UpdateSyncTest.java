@@ -340,6 +340,14 @@ public final class UpdateSyncTest implements Test
         Assert.equal("pending request points at forum", 300L,
                 capture.last.invitePeers[0].id);
 
+        TlWriter joined = new TlWriter(64);
+        joined.writeInt(Api.MESSAGES_CHAT_INVITE_JOIN_RESULT_OK);
+        joined.writeRaw(pendingJoinRequests(300, 5));
+        sync.acceptRpc(joined.toByteArray());
+        capture.waitInvites(2);
+        Assert.equal("join result updates reach the listener", 300L,
+                capture.last.invitePeers[0].id);
+
         TlWriter filter = new TlWriter(8);
         filter.writeInt(Api.UPDATE_DIALOG_FILTERS);
         sync.accept(filter.toByteArray());
@@ -1018,6 +1026,7 @@ public final class UpdateSyncTest implements Test
     {
         TlWriter w = new TlWriter(160);
         w.writeInt(Api.UPDATES_DIFFERENCE);
+        w.writeInt(0);                        // flags: no topics
         w.writeVectorHeader(1);               // new_messages
         w.writeInt(Api.MESSAGE);
         w.writeInt(0);                        // flags

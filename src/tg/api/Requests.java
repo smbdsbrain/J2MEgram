@@ -569,7 +569,8 @@ public final class Requests
     }
 
     /**
-     * messages.getForumTopics#3ba47bff flags:# peer:InputPeer q:flags.0?string
+     * messages.getForumTopics flags:# peer:InputPeer q:flags.0?string
+     *     icon_emoji_id:flags.1?long closed:flags.2?Bool
      *     offset_date:int offset_id:int offset_topic:int limit:int
      *     = messages.ForumTopics
      *
@@ -582,7 +583,7 @@ public final class Requests
     {
         TlWriter w = new TlWriter(64);
         w.writeInt(Api.MESSAGES_GET_FORUM_TOPICS);
-        w.writeInt(0);                      // flags - no q
+        w.writeInt(0);                      // no optional topic filters
         writeInputPeer(w, peer);
         w.writeInt(offsetDate);
         w.writeInt(offsetId);
@@ -1208,6 +1209,7 @@ public final class Requests
     {
         TlWriter w = new TlWriter(32 + query.length() * 3);
         w.writeInt(Api.CONTACTS_SEARCH);
+        w.writeInt(0);                      // no broadcasts-only or bots-only filter
         w.writeString(query);
         w.writeInt(limit);
         return w.toByteArray();

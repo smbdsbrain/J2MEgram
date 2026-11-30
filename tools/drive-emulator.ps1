@@ -338,6 +338,12 @@ if ($isRcRole) {
 # is unwrapped to a scalar, and += on a string concatenates instead of
 # appending - the two -D options end up glued into one unusable argument.
 [string[]]$measureArgs = @("-Dtg.driver.expectenv=$Env")
+if ($Scenario -eq 'rc-folders') {
+    $mapping = Join-RepoPath 'build' 'obfuscation' "$ArtifactName.map"
+    if (Test-Path -LiteralPath $mapping -PathType Leaf) {
+        $measureArgs += "-Dtg.driver.mapping=$mapping"
+    }
+}
 if ($Remeasure) { $measureArgs += "-Dtg.driver.remeasure=1" }
 if ($BallastKB -gt 0) { $measureArgs += "-Dtg.driver.ballast=$BallastKB" }
 

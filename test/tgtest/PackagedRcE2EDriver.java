@@ -1,15 +1,19 @@
 package tgtest;
 
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.InputStreamReader;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Method;
+import java.util.HashMap;
+import java.util.Map;
 
 import javax.imageio.ImageIO;
 
@@ -42,6 +46,8 @@ public final class PackagedRcE2EDriver
 {
     private static final int CONNECT_MS = 150000;
     private static final int RPC_MS = 90000;
+    private static final Map<String, String> folderFieldNames =
+            new HashMap<String, String>();
 
     public static void main(String[] args) throws Exception
     {
@@ -330,6 +336,7 @@ public final class PackagedRcE2EDriver
     private static boolean folders(EmulatorHarness app, File state)
             throws Exception
     {
+        loadFolderFieldNames();
         String stamp = Long.toString(System.currentTimeMillis());
         stamp = stamp.substring(Math.max(0, stamp.length() - 5));
         String created = "E2EA" + stamp;
@@ -872,8 +879,10 @@ public final class PackagedRcE2EDriver
 
     private static Object selectedPeer(Canvas canvas) throws Exception
     {
-        Method method = canvas.getClass().getMethod("selectedPeer", new Class[0]);
-        return method.invoke(canvas, new Object[0]);
+        Object[] rows = canvasDialogs(canvas);
+        int selected = ((Number) field(canvas, "selected")).intValue();
+        return selected >= 0 && selected < rows.length
+                ? objectField(rows[selected], "peer") : null;
     }
 
     private static int canvasDialogCount(Canvas canvas) throws Exception
@@ -903,6 +912,37 @@ public final class PackagedRcE2EDriver
         return -1;
     }
 
+    /** Read the packaged build's field names for the folder UI assertions. */
+    private static void loadFolderFieldNames() throws Exception
+    {
+        String path = System.getProperty("tg.driver.mapping");
+        if (path == null) { return; }
+        BufferedReader mapping = new BufferedReader(new InputStreamReader(
+                new FileInputStream(path), "UTF-8"));
+        try
+        {
+            String mappedClass = null;
+            String line;
+            while ((line = mapping.readLine()) != null)
+            {
+                int arrow = line.lastIndexOf(" -> ");
+                if (arrow < 0) { continue; }
+                String mapped = line.substring(arrow + 4);
+                if (mapped.endsWith(":"))
+                {
+                    mappedClass = mapped.substring(0, mapped.length() - 1);
+                }
+                else if (mappedClass != null && line.indexOf('(') < 0)
+                {
+                    String signature = line.substring(0, arrow);
+                    String original = signature.substring(signature.lastIndexOf(' ') + 1);
+                    folderFieldNames.put(mappedClass + "." + original, mapped);
+                }
+            }
+        }
+        finally { mapping.close(); }
+    }
+
     private static Object field(Object owner, String name) throws Exception
     {
         Class type = owner == null ? null : owner.getClass();
@@ -910,7 +950,8 @@ public final class PackagedRcE2EDriver
         {
             try
             {
-                Field found = type.getDeclaredField(name);
+                String mapped = folderFieldNames.get(type.getName() + "." + name);
+                Field found = type.getDeclaredField(mapped == null ? name : mapped);
                 found.setAccessible(true);
                 return found.get(owner);
             }

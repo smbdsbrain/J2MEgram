@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.6.1
+
+### Changed
+
+- Updated the Telegram API to layer 234 using the schema from Telegram Desktop 7.4.7.
+- Adapted peer search and public and private community joins to the new API
+  requests and responses.
+
+### Testing
+
+- Both production variants passed 32 MiB MicroEmulator smoke and two-account
+  E2E, including slow-network reactions, folders, polls and private community
+  joins.
+
 ## 1.6.0
 
 ### Added

@@ -1900,8 +1900,7 @@ public final class Telegram
             }
             throw error;
         }
-        TlObj parsed = TlParser.parse(new TlReader(result));
-        Peer joined = absorbCommunityFromUpdates(parsed);
+        Peer joined = absorbCommunityFromUpdates(requireChatInviteJoinUpdates(result));
         updates.acceptRpc(result);
         return joined;
     }
@@ -2033,7 +2032,9 @@ public final class Telegram
         {
             throw new IOException("this community cannot be joined directly");
         }
-        updates.acceptRpc(invoke(Requests.joinChannel(chat)));
+        byte[] result = invoke(Requests.joinChannel(chat));
+        requireChatInviteJoinUpdates(result);
+        updates.acceptRpc(result);
     }
 
     /** Leave a community; creators are rejected before a mutating RPC. */
@@ -2348,6 +2349,22 @@ public final class Telegram
         if (title.length() == 0) { throw new IOException("topic title is empty"); }
         if (title.length() > 128) { throw new IOException("topic title is too long"); }
         return title;
+    }
+
+    private static TlObj requireChatInviteJoinUpdates(byte[] result)
+            throws IOException
+    {
+        TlObj reply = TlParser.parse(new TlReader(result));
+        if (reply != null && reply.id == Api.MESSAGES_CHAT_INVITE_JOIN_RESULT_WEB_VIEW)
+        {
+            throw new IOException("Open the invite in a Telegram client with WebView support.");
+        }
+        if (reply != null && reply.id == Api.MESSAGES_CHAT_INVITE_JOIN_RESULT_OK)
+        {
+            TlObj joined = reply.obj(Api.F_MESSAGES_CHAT_INVITE_JOIN_RESULT_OK__UPDATES);
+            if (joined != null) { return joined; }
+        }
+        throw new IOException("Unexpected response to joining the community.");
     }
 
     private Peer absorbCommunityFromUpdates(TlObj result)

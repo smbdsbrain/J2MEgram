@@ -110,7 +110,7 @@ jobs:
                        --json number --jq '[.[].number] | first // empty' 2>/dev/null || true)
           if [ -n "$existing" ]; then
             gh issue close "$existing" \
-              --comment 'The pinned reviewed schema now matches the production layer; any documented public JSON lag is exact and monitored.'
+              --comment 'The public endpoints match the reviewed schema pin or its documented lagging snapshot.'
             echo "closed #$existing"
           else
             echo "nothing to close"

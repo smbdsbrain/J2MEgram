@@ -147,7 +147,7 @@ public final class PollFixtureDriver
                 : "bump message not in history");
     }
 
-    /** Layer-225 messages.sendMedia with a bounded multiple-choice poll. */
+    /** messages.sendMedia with a bounded multiple-choice poll. */
     private static byte[] sendPoll(Peer peer, long pollId, long randomId,
                                    String question)
     {

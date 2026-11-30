@@ -258,6 +258,25 @@ class KnownJsonLag(unittest.TestCase):
         self.assertTrue(any("Layer moved" in finding
                             for finding in report["findings"]))
 
+    def test_explicit_lagging_config_layer_requires_its_exact_api_hash(self):
+        repo = FakeRepo(layer=234, api=self.pinned_api, mtproto=self.mtproto,
+                        known_lag=sha256(self.old_api))
+        self.addCleanup(repo.close)
+        repo.patch_upstream("## Layer 234",
+                            "Known lagging API config layer: `225`\n\n## Layer 234")
+
+        for layer, api, status in (
+                (225, self.old_api, drift.STATUS_OK),
+                (225, self.pinned_api, drift.STATUS_DRIFT),
+                (226, self.old_api, drift.STATUS_DRIFT),
+                (234, self.old_api, drift.STATUS_DRIFT),
+                (234, self.pinned_api, drift.STATUS_OK)):
+            with self.subTest(layer=layer, api=sha256(api)):
+                report = drift.check(repo.root, online=True, fetch=responder(
+                    config=json.dumps({"layer": layer}).encode("ascii"),
+                    api=api, mtproto=self.mtproto))
+                self.assertEqual(status, report["status"], report["findings"])
+
     def test_layer_outage_does_not_turn_the_known_hash_into_drift(self):
         report = drift.check(
             self.repo.root, online=True,
@@ -405,11 +424,14 @@ class TlSourceProvenance(unittest.TestCase):
     def test_source_layer_marker_change_is_caught_offline(self):
         source = self.root / "schema" / "api.tl"
         text = source.read_text(encoding="utf-8")
-        source.write_text(text.replace("// LAYER 225", "// LAYER 224"),
+        layer = drift.read_pinned(self.root)["layer"]
+        wrong_layer = layer + 1
+        source.write_text(text.replace("// LAYER %d" % layer,
+                                       "// LAYER %d" % wrong_layer),
                           encoding="utf-8", newline="\n")
         report = drift.check(self.root, online=False)
         self.assertEqual(drift.STATUS_PINNED_MISMATCH, report["status"])
-        self.assertTrue(any("api.tl marks layer 224" in problem
+        self.assertTrue(any(("api.tl marks layer %d" % wrong_layer) in problem
                             for problem in report["problems"]))
 
 

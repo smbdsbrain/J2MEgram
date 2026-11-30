@@ -1,6 +1,8 @@
 package tgtest;
 
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 
 import tg.api.Api;
 import tg.api.ChatInfo;
@@ -12,9 +14,11 @@ import tg.api.InviteResult;
 import tg.api.Peer;
 import tg.api.PeerCache;
 import tg.api.Requests;
+import tg.api.Telegram;
 import tg.mt.RpcError;
 import tg.tl.TlObj;
 import tg.tl.TlReader;
+import tg.tl.TlWriter;
 
 /** Wire shapes, capability matrix and bounded participant parsing. */
 public final class CommunityManagementTest implements Test
@@ -24,6 +28,7 @@ public final class CommunityManagementTest implements Test
     public void run() throws Exception
     {
         requestWire();
+        joinResponses();
         inviteLinks();
         channelCapabilities();
         basicCapabilities();
@@ -119,6 +124,44 @@ public final class CommunityManagementTest implements Test
         Assert.equal("import invite method", Api.MESSAGES_IMPORT_CHAT_INVITE,
                 imported.readInt());
         Assert.equal("import invite hash", "Ab_1-x", imported.readString());
+
+        TlReader search = new TlReader(Requests.searchPeers("search query", 20));
+        Assert.equal("search method", Api.CONTACTS_SEARCH, search.readInt());
+        Assert.equal("unfiltered search flags", 0, search.readInt());
+        Assert.equal("search query", "search query", search.readString());
+        Assert.equal("search limit", 20, search.readInt());
+        Assert.equal("search request fully read", 0, search.remaining());
+    }
+
+    private static void joinResponses() throws Exception
+    {
+        Method parse = Telegram.class.getDeclaredMethod(
+                "requireChatInviteJoinUpdates", new Class[] { byte[].class });
+        parse.setAccessible(true);
+
+        TlWriter success = new TlWriter(8);
+        success.writeInt(Api.MESSAGES_CHAT_INVITE_JOIN_RESULT_OK);
+        success.writeInt(Api.UPDATES_TOO_LONG);
+        TlObj updates = (TlObj) parse.invoke(null, new Object[] { success.toByteArray() });
+        Assert.equal("join returns nested Updates", Api.UPDATES_TOO_LONG, updates.id);
+
+        TlWriter webView = new TlWriter(28);
+        webView.writeInt(Api.MESSAGES_CHAT_INVITE_JOIN_RESULT_WEB_VIEW);
+        webView.writeLong(1);
+        webView.writeLong(2);
+        webView.writeVectorHeader(0);
+        try
+        {
+            parse.invoke(null, new Object[] { webView.toByteArray() });
+            Assert.fail("WebView join reported success");
+        }
+        catch (InvocationTargetException expected)
+        {
+            Throwable cause = expected.getCause();
+            Assert.isTrue("WebView join explains the required client",
+                    cause instanceof IOException
+                    && cause.getMessage().indexOf("WebView support") >= 0);
+        }
     }
 
     private static void inviteLinks() throws Exception
@@ -304,7 +347,7 @@ public final class CommunityManagementTest implements Test
                                         TlObj personal, boolean username,
                                         boolean canView) throws Exception
     {
-        TlObj chat = obj(Api.CHANNEL, 41);
+        TlObj chat = obj(Api.CHANNEL, Api.F_CHANNEL__PARTICIPANTS_COUNT + 1);
         chat.flags = flags;
         chat.hasFlags = true;
         chat.nums[Api.F_CHANNEL__ID] = 77;

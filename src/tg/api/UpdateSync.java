@@ -935,14 +935,16 @@ public final class UpdateSync
     {
         TlObj obj = TlParser.parse(new TlReader(envelope.body));
         if (obj == null) { return; }
-        // addChatUser/inviteToChannel wrap the authoritative Updates object so
-        // they can also report privacy-blocked invitees.  The cursor logic is
-        // identical once the wrapper is removed.
+        // Invite and join RPCs wrap the Updates consumed by the cursor logic.
         if (obj.id == Api.MESSAGES_INVITED_USERS)
         {
             obj = obj.obj(Api.F_MESSAGES_INVITED_USERS__UPDATES);
-            if (obj == null) { return; }
         }
+        else if (obj.id == Api.MESSAGES_CHAT_INVITE_JOIN_RESULT_OK)
+        {
+            obj = obj.obj(Api.F_MESSAGES_CHAT_INVITE_JOIN_RESULT_OK__UPDATES);
+        }
+        if (obj == null) { return; }
         PendingBatch batch = new PendingBatch();
         boolean changed = false;
 

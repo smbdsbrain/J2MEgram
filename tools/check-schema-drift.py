@@ -6,8 +6,8 @@ Why this exists
 ---------------
 schema/api.json is derived offline from the reviewed schema/api.tl source,
 schema/mtproto.json remains a verbatim public download, and src/tg/mt/Layer.java
-pins the layer number.  The public API JSON endpoint may lag the server's layer;
-the provenance record names the one exact lagging hash that is acceptable.
+pins the layer number. The public API config and schema may lag a stable client.
+The provenance record names the exact public layer and hash allowed in that case.
 
 This script is the check that would otherwise depend on a maintainer
 remembering to look. It is deliberately *not* part of the build:
@@ -210,6 +210,7 @@ def parse_upstream_record(text):
         "schemas": {},
         "api_source": {},
         "accepted_live_sha256": {},
+        "lagging_api_config_layer": None,
     }
 
     m = re.search(r"^##\s+Layer\s+(\d+)\s*$", text, re.MULTILINE)
@@ -259,6 +260,9 @@ def parse_upstream_record(text):
     lag_hash = re.search(
         r"^Known lagging API endpoint SHA-256:\s*`([0-9a-fA-F]{64})`\s*$",
         text, re.MULTILINE)
+    lag_layer = re.search(
+        r"^Known lagging API config layer:\s*`([1-9][0-9]*)`\s*$",
+        text, re.MULTILINE)
     if source_hash:
         record["api_source"]["sha256"] = source_hash.group(1).lower()
     if source_commit:
@@ -268,6 +272,8 @@ def parse_upstream_record(text):
         record["api_source"]["methods"] = int(source_contents.group(2))
     if lag_hash:
         record["accepted_live_sha256"]["api.json"] = lag_hash.group(1).lower()
+    if lag_layer:
+        record["lagging_api_config_layer"] = int(lag_layer.group(1))
 
     return record
 
@@ -429,17 +435,17 @@ def check(repo=REPO, fetch=None, online=False):
             statuses.append(STATUS_MALFORMED)
             report["problems"].append("%s check malformed: %s" % (name, exc))
 
-    layer_moved = live["layer"] is not None and live["layer"] != pinned["layer"]
     known_lag = record.get("accepted_live_sha256", {}).get("api.json")
+    lag_layer = record["lagging_api_config_layer"] or pinned["layer"]
     api_live = live["schemas"].get("api.json")
-    api_hash_is_known_lag = bool(
-        api_live and known_lag and api_live["sha256"] == known_lag)
     # When config.json is unavailable, the exact documented old hash is not
     # evidence of drift either: deciding whether its allowance still applies
     # requires the layer answer that is missing. STATUS_UNAVAILABLE wins.
     api_is_known_lag = bool(
-        api_hash_is_known_lag
-        and (live["layer"] is None or live["layer"] == pinned["layer"]))
+        api_live and api_live["sha256"] == known_lag
+        and live["layer"] in (None, lag_layer))
+    layer_moved = (live["layer"] not in (None, pinned["layer"])
+                   and not api_is_known_lag)
     schemas_moved = sorted(
         name for name, entry in live["schemas"].items()
         if entry["sha256"] != pinned["schemas"][name]["sha256"]
@@ -453,11 +459,11 @@ def check(repo=REPO, fetch=None, online=False):
             report["findings"].append(
                 "%s changed: pinned %s, current %s."
                 % (name, pinned["schemas"][name]["sha256"], live["schemas"][name]["sha256"]))
-    if api_is_known_lag and live["layer"] == pinned["layer"]:
+    if api_is_known_lag and live["layer"] == lag_layer:
         report["findings"].append(
             "api.json endpoint still serves the documented older schema %s; "
-            "production config and the pinned reviewed TL source are both layer %d."
-            % (known_lag, pinned["layer"]))
+            "public config reports layer %d and the reviewed TL pin is layer %d."
+            % (known_lag, lag_layer, pinned["layer"]))
 
     if layer_moved or schemas_moved:
         statuses.append(STATUS_DRIFT)
