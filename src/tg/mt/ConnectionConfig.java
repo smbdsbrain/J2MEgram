@@ -12,6 +12,7 @@ public final class ConnectionConfig
     public static final int DIRECT_OBFUSCATED = 2;
     public static final int MTPROXY = 3;
     public static final int HTTP = 4;
+    private static final String ROUTE_KEY = "net.route.v1";
 
     public int mode = AUTO;
     public int lastSuccessful;
@@ -36,19 +37,42 @@ public final class ConnectionConfig
 
     public void load(AuthKeyStore store)
     {
-        mode = integer(store.loadString("net.mode"), AUTO);
         lastSuccessful = integer(store.loadString("net.last"), 0);
-        String host = store.loadString("net.proxy.host");
-        String port = store.loadString("net.proxy.port");
-        String secret = store.loadString("net.proxy.secret");
-        if (host != null) { proxyHost = host; }
-        proxyPort = integer(port, 443);
-        if (secret != null) { proxySecret = secret; }
         singleSocket = "1".equals(store.loadString("net.single.socket"));
 
-        if (host == null && secret == null) { applyBuiltInProxy(); }
-
+        if (!loadRoute(store.loadString(ROUTE_KEY)))
+        {
+            mode = integer(store.loadString("net.mode"), AUTO);
+            String host = store.loadString("net.proxy.host");
+            String secret = store.loadString("net.proxy.secret");
+            proxyHost = host == null ? "" : host;
+            proxyPort = integer(store.loadString("net.proxy.port"), 443);
+            proxySecret = secret == null ? "" : secret;
+            if (host == null && secret == null) { applyBuiltInProxy(); }
+        }
         validate();
+    }
+
+    private boolean loadRoute(String value)
+    {
+        if (value == null) { return false; }
+        int portAt = value.indexOf('\n') + 1;
+        if (portAt == 0) { return false; }
+        int secretAt = value.indexOf('\n', portAt) + 1;
+        if (secretAt == 0) { return false; }
+        int hostAt = value.indexOf('\n', secretAt) + 1;
+        if (hostAt == 0) { return false; }
+        int parsedMode = integer(value.substring(0, portAt - 1), -1);
+        int parsedPort = integer(value.substring(portAt, secretAt - 1), -1);
+        if (parsedMode < AUTO || parsedMode > HTTP || parsedPort < 1 || parsedPort > 65535)
+        {
+            return false;
+        }
+        mode = parsedMode;
+        proxyPort = parsedPort;
+        proxySecret = value.substring(secretAt, hostAt - 1);
+        proxyHost = value.substring(hostAt);
+        return true;
     }
 
     /**
@@ -113,12 +137,28 @@ public final class ConnectionConfig
     public void save(AuthKeyStore store)
     {
         validate();
-        store.saveString("net.mode", String.valueOf(mode));
+        store.saveString(ROUTE_KEY, encodeRoute(mode, proxyHost, proxyPort, proxySecret));
         store.saveString("net.last", String.valueOf(lastSuccessful));
-        store.saveString("net.proxy.host", proxyHost.length() == 0 ? null : proxyHost);
-        store.saveString("net.proxy.port", String.valueOf(proxyPort));
-        store.saveString("net.proxy.secret", proxySecret.length() == 0 ? null : proxySecret);
         store.saveString("net.single.socket", singleSocket ? "1" : "0");
+    }
+
+    /** Commit the user's provider selection before publishing it to the live client. */
+    public boolean selectProxy(AuthKeyStore store, ProxySecret.ParsedLink link)
+    {
+        String secret = link.secret.encode();
+        String route = encodeRoute(MTPROXY, link.host, link.port, secret);
+        store.saveString(ROUTE_KEY, route);
+        if (!route.equals(store.loadString(ROUTE_KEY))) { return false; }
+        proxyHost = link.host;
+        proxyPort = link.port;
+        proxySecret = secret;
+        mode = MTPROXY;
+        return true;
+    }
+
+    private static String encodeRoute(int mode, String host, int port, String secret)
+    {
+        return mode + "\n" + port + "\n" + secret + "\n" + host;
     }
 
     public boolean hasProxy()

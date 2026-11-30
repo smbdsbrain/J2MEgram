@@ -45,23 +45,7 @@ public final class MidpLinkFactory implements MtLinkFactory
         {
             if (!config.hasProxy()) { throw new IOException("MTProxy is not configured"); }
             ProxySecret secret = ProxySecret.parse(config.proxySecret);
-            Transport stream = new MidpTransport();
-            if (secret.fakeTls())
-            {
-                stream = new FakeTlsTransport(stream, rng, secret.key(), secret.domain());
-            }
-            int protocol = secret.padded()
-                    ? ObfuscatedTransport.PROTOCOL_PADDED_INTERMEDIATE
-                    : ObfuscatedTransport.PROTOCOL_INTERMEDIATE;
-            // Media connections carry a negated dc id in the obfuscated2
-            // header; a proxy routes on that byte pair, so getting it wrong
-            // sends file traffic to the wrong end of the data centre.
-            stream = new ObfuscatedTransport(stream, rng, protocol,
-                    Dc.rawId(dcId, media), secret);
-            return new LinkSpec(mode,
-                    new IntermediateLink(stream, rng, secret.padded(), true,
-                            secret.fakeTls() ? "mtproxy/faketls" :
-                            (secret.padded() ? "mtproxy/padded" : "mtproxy/intermediate")),
+            return new LinkSpec(mode, proxyLink(new MidpTransport(), rng, secret, dcId, media, 0),
                     config.proxyHost, config.proxyPort, media);
         }
         if (mode == ConnectionConfig.HTTP)
@@ -74,5 +58,22 @@ public final class MidpLinkFactory implements MtLinkFactory
                     Dc.httpHost(dcId), 80, media);
         }
         throw new IOException("unsupported route mode " + mode);
+    }
+
+    static IntermediateLink proxyLink(Transport stream, Rng rng, ProxySecret secret,
+                                      int dcId, boolean media, int receiveLimit)
+    {
+        if (secret.fakeTls())
+        {
+            stream = new FakeTlsTransport(stream, rng, secret.key(), secret.domain());
+        }
+        int protocol = secret.padded()
+                ? ObfuscatedTransport.PROTOCOL_PADDED_INTERMEDIATE
+                : ObfuscatedTransport.PROTOCOL_INTERMEDIATE;
+        // Media connections carry a negated dc id in the obfuscated2 header.
+        stream = new ObfuscatedTransport(stream, rng, protocol, Dc.rawId(dcId, media), secret);
+        String description = secret.fakeTls() ? "mtproxy/faketls"
+                : (secret.padded() ? "mtproxy/padded" : "mtproxy/intermediate");
+        return new IntermediateLink(stream, rng, secret.padded(), true, description, receiveLimit);
     }
 }

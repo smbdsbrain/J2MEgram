@@ -43,6 +43,7 @@ public final class Intermediate implements PacketFrame
     private final Rng rng;
     private final boolean padded;
     private final boolean tagEmbedded;
+    private final int receiveLimit;
 
     private final byte[] header = new byte[4];
     private byte[] buffer = new byte[512];
@@ -52,10 +53,17 @@ public final class Intermediate implements PacketFrame
 
     public Intermediate(Transport transport, Rng rng, boolean padded, boolean tagEmbedded)
     {
+        this(transport, rng, padded, tagEmbedded, 0);
+    }
+
+    public Intermediate(Transport transport, Rng rng, boolean padded, boolean tagEmbedded,
+                        int receiveLimit)
+    {
         this.transport = transport;
         this.rng = rng;
         this.padded = padded;
         this.tagEmbedded = tagEmbedded;
+        this.receiveLimit = receiveLimit;
         reset();
     }
 
@@ -114,7 +122,9 @@ public final class Intermediate implements PacketFrame
         {
             throw new IOException("unexpected intermediate quick ack");
         }
-        if (len <= 0 || len > MemoryBudget.packetBytes() + (padded ? MAX_PADDING : 0))
+        int limit = MemoryBudget.packetBytes() + (padded ? MAX_PADDING : 0);
+        if (receiveLimit > 0 && receiveLimit < limit) { limit = receiveLimit; }
+        if (len <= 0 || len > limit)
         {
             throw new IOException("declared intermediate length " + len + " is invalid");
         }

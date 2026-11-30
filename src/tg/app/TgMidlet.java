@@ -78,8 +78,11 @@ import tg.mt.AuthKey;
 import tg.mt.Dc;
 import tg.mt.ConnectionConfig;
 import tg.mt.ConnectionDiagnostics;
+import tg.mt.ProxyProvider;
+import tg.mt.ProxySecret;
 import tg.mt.RpcError;
 import tg.plat.MidpLinkFactory;
+import tg.plat.MidpProviderIo;
 import tg.plat.RmsAuthKeyStore;
 import tg.plat.RmsCheck;
 import tg.plat.RmsAvatarCache;
@@ -95,6 +98,7 @@ import tg.ui.AvatarCache;
 import tg.ui.DialogListScreen;
 import tg.ui.DateTime;
 import tg.ui.EmojiText;
+import tg.ui.ProxyProviderScreen;
 import tg.ui.SettingsScreen;
 import tg.ui.TextScreen;
 import tg.ui.TouchContextListener;
@@ -184,6 +188,7 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
     private final Command cmdRetryWipe =
             new Command("Retry cleanup", Command.SCREEN, 1);
     private final Command cmdSettings = new Command("Settings", Command.SCREEN, 8);
+    private final Command cmdProxyProvider = new Command("MTProxy Provider", Command.SCREEN, 7);
     private final Command cmdLogOut  = new Command("Log out", Command.SCREEN, 9);
     private final Command cmdLogOutEverywhere =
             new Command("Log out everywhere", Command.SCREEN, 10);
@@ -387,6 +392,9 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
     private ConnectionConfig connectionConfig;
     private ConnectionDiagnostics connectionDiagnostics;
     private SettingsScreen settingsScreen;
+    private ProxyProviderScreen providerScreen;
+    private Form providerProgress;
+    private MidpProviderIo providerOperation;
     private AppSettings appSettings;
     private TcpLogSink remoteLogSink;
     /** What the previous launch left in RMS; read once, before any write. */
@@ -1116,6 +1124,7 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
     protected void destroyApp(boolean unconditional)
     {
         Diag.info("destroyApp");
+        cancelProviderOperation();
         // First: the pressure hook is a static and would otherwise hold this
         // MIDlet, and everything it references, alive past teardown.
         MemoryPressure.setRelief(null);
@@ -1825,6 +1834,22 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
                 ((TextScreen) d).setLines(crashLogLines());
             }
         }
+        else if (c == cmdProxyProvider)
+        {
+            openProxyProvider(d);
+        }
+        else if (d == providerScreen && c == ProxyProviderScreen.REFRESH)
+        {
+            runProviderOperation(true);
+        }
+        else if (d == providerScreen && c == ProxyProviderScreen.FIND_WORKING)
+        {
+            runProviderOperation(false);
+        }
+        else if (d == providerScreen && c == ProxyProviderScreen.USE_SELECTED)
+        {
+            useProviderProxy(providerScreen.selected());
+        }
         else if (c == cmdSettings)
         {
             showSettings();
@@ -2023,6 +2048,8 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
 
     private void goBack(Displayable from)
     {
+        if (from == providerProgress) { cancelProviderOperation(); }
+        if (from == providerScreen) { providerScreen = null; }
         if (from == composeBox)
         {
             leaveComposer();
@@ -2103,6 +2130,7 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
                     + " on request. Never automatically.");
         }
         form.addCommand(cmdConnect);
+        form.addCommand(cmdProxyProvider);
         form.addCommand(cmdSettings);
         form.addCommand(cmdDiag);
         // Reachable before sign-in on purpose: a MIDlet that dies on the way to
@@ -2194,6 +2222,7 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
             phoneBox = new TextBox("Phone number, e.g. +1234567890",
                                    "+", 20, TextField.PHONENUMBER);
             phoneBox.addCommand(cmdNext);
+            phoneBox.addCommand(cmdProxyProvider);
             phoneBox.addCommand(cmdLog);
             phoneBox.addCommand(cmdExit);
             phoneBox.setCommandListener(this);
@@ -12643,6 +12672,129 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
         lines[at] = state == null ? "channels: -" :
                 ("channels: " + state.channelCount());
         return lines;
+    }
+
+    private void openProxyProvider(Displayable from)
+    {
+        if (worker.isBusy())
+        {
+            showRefused("Provider busy", "Open the provider again in a moment.");
+            return;
+        }
+        if (from == phoneBox)
+        {
+            // Return to the unconnected screen so a handset with one socket
+            // can reach the provider and probe a different route.
+            telegram.close();
+            showStartScreen();
+        }
+        providerScreen = new ProxyProviderScreen(ProxyProvider.Snapshot.load(store,
+                                                     DevProxyProvider.PROFILE));
+        providerScreen.addCommand(cmdBack);
+        providerScreen.setCommandListener(this);
+        pushScreen(providerScreen);
+    }
+
+    private void runProviderOperation(final boolean refresh)
+    {
+        if (heapProbeRunning)
+        {
+            providerScreen.status("Measuring available memory. Try again in a moment.");
+            return;
+        }
+        if (worker.isBusy())
+        {
+            providerScreen.status("Finishing another network operation. Try again shortly.");
+            return;
+        }
+        final ProxyProvider.Profile profile;
+        final ProxyProvider.Catalogue list = providerScreen.catalogue();
+        try { profile = refresh ? providerScreen.requestedProfile() : null; }
+        catch (IllegalArgumentException e)
+        {
+            providerScreen.status(e.getMessage());
+            return;
+        }
+        if (!refresh && (list == null || list.size() == 0)) { return; }
+
+        final MidpProviderIo operation = new MidpProviderIo();
+        providerOperation = operation;
+        providerProgress = new Form(refresh ? "Refreshing provider" : "Checking proxies");
+        providerProgress.addCommand(cmdBack);
+        providerProgress.setCommandListener(this);
+        pushScreen(providerProgress);
+        boolean submitted = worker.submit(new Worker.Task()
+        {
+            public String name() { return refresh ? "provider.refresh" : "provider.probe"; }
+
+            public Object run() throws Exception
+            {
+                Rng rng = new Rng();
+                try
+                {
+                    if (!refresh) { return operation.findWorking(list, Dc.BOOTSTRAP_DC_ID, rng); }
+                    return new ProxyProvider.Snapshot(profile, ProxyProvider.fetch(profile, operation, rng));
+                }
+                finally { rng.wipe(); }
+            }
+        }, new Worker.Callback()
+        {
+            public void onSuccess(Object result)
+            {
+                if (!finishProviderOperation(operation)) { return; }
+                if (refresh)
+                {
+                    ProxyProvider.Snapshot next = (ProxyProvider.Snapshot) result;
+                    if (store.saveVerified(ProxyProvider.STORE_KEY, next.encode()))
+                    {
+                        providerScreen.showSnapshot(next);
+                    }
+                    else { providerScreen.status("Could not save the catalogue"); }
+                }
+                else if (result == null) { providerScreen.status("No proxy answered"); }
+                else { useProviderProxy((ProxySecret.ParsedLink) result); }
+            }
+
+            public void onFailure(Throwable error)
+            {
+                if (!finishProviderOperation(operation)) { return; }
+                providerScreen.status(error instanceof java.io.IOException
+                        ? error.getMessage() : "Provider operation failed");
+            }
+        });
+        if (!submitted && finishProviderOperation(operation))
+        {
+            providerScreen.status("Finishing another network operation. Try again shortly.");
+        }
+    }
+
+    private boolean finishProviderOperation(MidpProviderIo operation)
+    {
+        if (providerOperation != operation) { return false; }
+        providerOperation = null;
+        boolean current = navigation.current() == providerProgress;
+        providerProgress = null;
+        if (current) { restoreScreen(navigation.pop()); }
+        return current;
+    }
+
+    private void cancelProviderOperation()
+    {
+        if (providerOperation != null) { providerOperation.cancel(); }
+        providerOperation = null;
+        providerProgress = null;
+    }
+
+    private void useProviderProxy(ProxySecret.ParsedLink link)
+    {
+        if (link == null) { return; }
+        if (!connectionConfig.selectProxy(store, link))
+        {
+            providerScreen.status("Could not save the selected proxy");
+            return;
+        }
+        providerScreen = null;
+        showStartScreen();
     }
 
     private void showSettings()
