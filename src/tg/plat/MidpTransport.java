@@ -21,6 +21,12 @@ import tg.io.Transport;
  */
 public final class MidpTransport implements Transport
 {
+    interface Opened
+    {
+        void opened(SocketConnection socket) throws IOException;
+    }
+
+    private final Opened observer;
     private SocketConnection conn;
     private InputStream in;
     private OutputStream out;
@@ -31,6 +37,10 @@ public final class MidpTransport implements Transport
     /** Test-only shaping; zero in every ordinary handset/emulator launch. */
     private int e2eDelayMs;
     private int e2eChunkBytes;
+
+    public MidpTransport() { this(null); }
+
+    MidpTransport(Opened observer) { this.observer = observer; }
 
     public void connect(String host, int port, int timeoutMs) throws IOException
     {
@@ -45,6 +55,7 @@ public final class MidpTransport implements Transport
         // AMS decides to; timeoutMs is accepted for interface symmetry and
         // honoured only by the desktop implementation.
         conn = (SocketConnection) Connector.open(url, Connector.READ_WRITE, true);
+        if (observer != null) { observer.opened(conn); }
 
         // Nagle would batch our small MTProto frames into extra round trips on
         // a link that already has GPRS latency. Optional on MIDP: several

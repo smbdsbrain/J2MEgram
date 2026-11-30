@@ -16,8 +16,14 @@ public final class IntermediateLink implements MtLink
     public IntermediateLink(Transport transport, Rng rng, boolean padded,
                             boolean tagEmbedded, String description)
     {
+        this(transport, rng, padded, tagEmbedded, description, 0);
+    }
+
+    public IntermediateLink(Transport transport, Rng rng, boolean padded,
+                            boolean tagEmbedded, String description, int receiveLimit)
+    {
         this.transport = transport;
-        this.frame = new Intermediate(transport, rng, padded, tagEmbedded);
+        this.frame = new Intermediate(transport, rng, padded, tagEmbedded, receiveLimit);
         this.description = description;
         this.padded = padded;
     }

@@ -189,6 +189,16 @@ public final class Handshake
         long[] fingerprints;
     }
 
+    /** Quick reachability check through a temporary link, before the DH exchange. */
+    public void probe() throws IOException
+    {
+        ResPq reply = reqPq();
+        if (reply.pq.length == 0 || reply.pq.length > 8 || reply.fingerprints.length == 0)
+        {
+            throw new IOException("Invalid resPQ");
+        }
+    }
+
     private ResPq reqPq() throws IOException
     {
         nonce = rng.nextBytes(16);

@@ -49,7 +49,7 @@ try {
 
     $textExtensions = @(
         ".java", ".md", ".txt", ".ps1", ".py", ".sh", ".toml", ".in",
-        ".json", ".yaml", ".yml", ".properties", ".xml", ".html",
+        ".json", ".yaml", ".yml", ".properties", ".profile", ".xml", ".html",
         ".dockerfile", ".gitignore", ".gitattributes", ""
     )
     $patterns = @(
@@ -57,6 +57,7 @@ try {
         "\bgh[pousr]_[A-Za-z0-9]{20,}\b",
         "\bgithub_pat_[A-Za-z0-9_]{20,}\b",
         "\bAKIA[0-9A-Z]{16}\b",
+        '\bmpp1:[a-zA-Z0-9.-]+:[0-9]{1,5}:[a-fA-F0-9]{32}:[a-fA-F0-9]{64}:[a-fA-F0-9]{64}\b',
         "\b[0-9]{6,12}:[A-Za-z0-9_-]{30,}\b",
         "(?i)\b(api[_-]?hash|auth[_-]?key|password|access[_-]?token)\s*[:=]\s*(['""][A-Za-z0-9_+/\-]{16,}['""]|[0-9a-f]{32,})"
     )
