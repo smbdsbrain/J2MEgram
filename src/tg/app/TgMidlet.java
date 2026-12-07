@@ -2149,6 +2149,19 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
                 {
                     showPhoneBox();
                 }
+                else if (check.error instanceof RpcError
+                        && ((RpcError) check.error).isPasswordNeeded())
+                {
+                    // The code was accepted in an earlier launch but the 2FA
+                    // password never was: the app was closed, or the phone
+                    // ran out of memory, during the minutes-long SRP step.
+                    // The stored auth_key is half-authorized, and only
+                    // auth.checkPassword finishes it - a Retry would just get
+                    // SESSION_PASSWORD_NEEDED again, and a fresh sign-in
+                    // would cost a new SMS code.
+                    Diag.warn("startup: session awaits the 2FA password");
+                    requestPasswordHint();
+                }
                 else
                 {
                     // The session was not refused, it was never checked. Asking
@@ -2435,16 +2448,34 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
                     dropStale("account.getPassword");
                     return;
                 }
-                showAlertThen("Could not load 2FA", error, codeBox);
+                if (codeBox == null)
+                {
+                    // Reached from startup, not from the code box: there
+                    // is no code box to return to, and Retry reconnects
+                    // straight back here.
+                    showRetryableError("Could not load 2FA", error);
+                }
+                else
+                {
+                    showAlertThen("Could not load 2FA", error, codeBox);
+                }
             }
         });
         if (!submitted)
         {
-            // Reached from the sign-in failure callback, so the code box is
-            // where the user was and pressing Sign in there comes straight back
-            // here with the same SESSION_PASSWORD_NEEDED.
-            showRefused("2FA not loaded", "Press Sign in again in a moment.",
-                    codeBox);
+            if (codeBox == null)
+            {
+                showRetryableError("2FA not loaded",
+                        new java.io.IOException("busy, press Retry in a moment"));
+            }
+            else
+            {
+                // Reached from the sign-in failure callback, so the code box
+                // is where the user was and pressing Sign in there comes
+                // straight back here with the same SESSION_PASSWORD_NEEDED.
+                showRefused("2FA not loaded", "Press Sign in again in a moment.",
+                        codeBox);
+            }
         }
     }
 
