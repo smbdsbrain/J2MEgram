@@ -67,10 +67,13 @@ public final class MidpLinkFactory implements MtLinkFactory
         if (mode == ConnectionConfig.HTTP)
         {
             return new LinkSpec(mode,
-                    // Old WAP/WSP gateways frequently reject an origin written
-                    // as a literal IPv4 address.  Telegram explicitly supports
-                    // the named HTTP endpoint, including the _test suffix.
-                    new HttpLink(new MidpHttpExecutor(), Dc.httpDomainUrl(dcId)),
+                    // The literal-IP endpoint, as Telegram Desktop uses. The
+                    // named *.web.telegram.org form answers POST /api with a
+                    // 302 to core.telegram.org, so every request failed with
+                    // "MTProto HTTP status 302" (seen on a Nokia 6303 classic).
+                    // Gateways that refuse literal IPv4 origins still have the
+                    // MTProxy route.
+                    new HttpLink(new MidpHttpExecutor(), Dc.httpUrl(dcId)),
                     Dc.httpHost(dcId), 80, media);
         }
         throw new IOException("unsupported route mode " + mode);
