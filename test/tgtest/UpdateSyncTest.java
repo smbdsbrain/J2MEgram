@@ -608,6 +608,14 @@ public final class UpdateSyncTest implements Test
         capture.waitMessages(1);
         Assert.equal("watchdog recovered missed message", "from poll",
                 capture.lastMessage.text);
+        // recoverCommon publishes the batch before completeCommon records its
+        // source. The listener can wake this thread between those two calls.
+        long until = System.currentTimeMillis() + 3000;
+        while (sync.detail().indexOf("source poll") < 0
+                && rpc.differenceCalls == 2 && System.currentTimeMillis() < until)
+        {
+            Thread.sleep(10);
+        }
         Assert.isTrue("poll source is diagnostic",
                 sync.detail().indexOf("source poll") >= 0);
         sync.close();
