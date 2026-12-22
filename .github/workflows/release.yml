@@ -34,6 +34,9 @@ jobs:
         with:
           python-version: '3.x'
 
+      - name: Dependencies for the tooling and provider tests
+        run: python -m pip install --quiet "pyyaml>=6,<7" -r tools/mtproxy-provider/requirements.txt
+
       - name: Cache pinned toolchain
         uses: actions/cache@v4
         with:

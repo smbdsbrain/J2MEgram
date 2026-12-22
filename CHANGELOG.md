@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.7.0
+
+### Added
+
+- Open **MTProxy Provider** from the start or phone number screen to load a
+  public or private proxy list. Choose a proxy or use **Find working** to try
+  the entries in order. The list and selected route survive a restart. (#33)
+- Operators can [host a provider](docs/mtproxy-provider.md) and issue private
+  profiles. Official builds ship without a preset proxy or provider profile.
+
+### Fixed
+
+- HTTP connections use the selected Telegram data centre's IP address to
+  avoid HTTP 302 redirects. Diagnostics shows the same endpoint. (#34, #36)
+- If you close the app after entering a sign-in code, **Connect** can resume
+  the pending two-step verification prompt. If the password prompt fails to
+  load, **Connect** checks the saved session again. (#34, #36)
+
+Thanks to @alexoley for testing on the Nokia 6303 classic and contributing
+the original HTTP and two-step verification fixes.
+
+### Known issue
+
+- A Nokia Asha 501 signed in and loaded dialogs over HTTP. The same test
+  recorded `CHANNEL_INVALID` errors and repeated disconnects during update
+  sync. Recovery after the last disconnect remains unconfirmed.
+
 ## 1.6.1
 
 ### Changed
