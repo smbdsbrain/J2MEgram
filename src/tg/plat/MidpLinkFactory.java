@@ -73,8 +73,8 @@ public final class MidpLinkFactory implements MtLinkFactory
                     // "MTProto HTTP status 302" (seen on a Nokia 6303 classic).
                     // Gateways that refuse literal IPv4 origins still have the
                     // MTProxy route.
-                    new HttpLink(new MidpHttpExecutor(), Dc.httpUrl(dcId)),
-                    Dc.httpHost(dcId), 80, media);
+                    new HttpLink(new MidpHttpExecutor(), Dc.httpUrl(dcHost)),
+                    dcHost, 80, media);
         }
         throw new IOException("unsupported route mode " + mode);
     }
