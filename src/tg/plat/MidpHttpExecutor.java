@@ -42,29 +42,10 @@ public final class MidpHttpExecutor implements HttpExecutor
 
             stage = "response-status";
             int status = conn.getResponseCode();
-            long declared = conn.getLength();
-            if (declared > maxResponse)
-            {
-                throw new IOException("HTTP response of " + declared + " exceeds " + maxResponse);
-            }
             stage = "response-body";
+            long declared = checkedLength(conn, maxResponse);
             in = conn.openInputStream();
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream(
-                    declared > 0 ? (int) declared : 512);
-            byte[] chunk = new byte[512];
-            int total = 0;
-            while (true)
-            {
-                int n = in.read(chunk);
-                if (n < 0) { break; }
-                total += n;
-                if (total > maxResponse)
-                {
-                    throw new IOException("HTTP response exceeds " + maxResponse);
-                }
-                bytes.write(chunk, 0, n);
-            }
-            return new HttpResponse(status, bytes.toByteArray());
+            return new HttpResponse(status, readBounded(in, declared, maxResponse));
         }
         catch (IOException e)
         {
@@ -76,5 +57,32 @@ public final class MidpHttpExecutor implements HttpExecutor
             if (out != null) { try { out.close(); } catch (Throwable ignored) { } }
             if (conn != null) { try { conn.close(); } catch (Throwable ignored) { } }
         }
+    }
+
+    static long checkedLength(HttpConnection connection, int maxResponse) throws IOException
+    {
+        long declared = connection.getLength();
+        if (declared > maxResponse)
+        {
+            throw new IOException("HTTP response of " + declared + " exceeds " + maxResponse);
+        }
+        return declared;
+    }
+
+    static byte[] readBounded(InputStream in, long declared, int maxResponse) throws IOException
+    {
+        int block = Math.min(512, maxResponse);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream(declared > 0 ? (int) declared : block);
+        byte[] chunk = new byte[Math.max(1, block)];
+        int total = 0;
+        while (true)
+        {
+            int n = in.read(chunk);
+            if (n < 0) { break; }
+            total += n;
+            if (total > maxResponse) { throw new IOException("HTTP response exceeds " + maxResponse); }
+            bytes.write(chunk, 0, n);
+        }
+        return bytes.toByteArray();
     }
 }

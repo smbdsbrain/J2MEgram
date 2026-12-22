@@ -394,6 +394,10 @@ For a session on a real handset, always pass `-Env production`.
 
 ### A default MTProxy for device builds
 
+To distribute a catalogue of routes, embed a provider profile with
+`-EmbedProxyProvider -ProxyProviderFile`. The handset can then download the
+catalogue from the login screen. [MTProxy provider setup](mtproxy-provider.md)
+
 Typing a base64 proxy secret on a numeric keypad after every reinstall is not a
 workflow. An optional `secrets/proxy.yaml` supplies one at build time:
 

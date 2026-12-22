@@ -35,6 +35,7 @@ public final class AllTests
             new InflateTest(),
             new TlParserTest(),
             new ProxySecretTest(),
+            new ProxyProviderTest(),
             new ServerKeysTest(),
             new ConnectionConfigTest(),
             new ObfuscatedFramingTest(),

@@ -5,6 +5,7 @@
 | [features.md](features.md) | Detailed user-visible capabilities, current limitations, and security boundaries |
 | [compatibility.md](compatibility.md) | Requirements, physical-device evidence, per-phone caveats, and the optional Probe download |
 | [building.md](building.md) | Prerequisites on Windows, Linux and macOS; bootstrap, build, test, credentials, live testing, and the rules for writing a cross-platform build script |
+| [mtproxy-provider.md](mtproxy-provider.md) | Provider setup on the phone, self-hosting a public or private catalogue, and embedding a profile |
 | [installing.md](installing.md) | Normal/minified files, upgrading from TelegramJ2ME, and handset preparation |
 | [architecture.md](architecture.md) | The `Transport` / `MtLink` seam, package map, build targets, how the crypto is verified, memory and threading discipline, durable state, and an honest statement of the security posture |
 | [1.0-stability-contract.md](1.0-stability-contract.md) | The bounded 1.0 promise, cache migration and downgrade boundary, and release-candidate handoff order |

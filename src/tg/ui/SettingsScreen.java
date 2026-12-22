@@ -8,6 +8,7 @@ import javax.microedition.lcdui.TextField;
 
 import tg.app.DevSink;
 import tg.mt.ConnectionConfig;
+import tg.mt.ProxyProvider;
 import tg.mt.ProxySecret;
 import tg.api.AppSettings;
 
@@ -39,8 +40,8 @@ public final class SettingsScreen extends Form
                 new String[] { "Auto", "Direct", "Direct obfuscated",
                                "MTProxy", "HTTP" }, null);
         mode.setSelectedIndex(config.mode, true);
-        proxyLink = new TextField("tg://proxy link (optional)", "", 512, TextField.ANY);
-        host = new TextField("Proxy host", config.proxyHost, 128, TextField.ANY);
+        proxyLink = new TextField("tg://proxy link (optional)", "", 700, TextField.ANY);
+        host = new TextField("Proxy host", config.proxyHost, ProxyProvider.MAX_HOST, TextField.ANY);
         port = new TextField("Proxy port", String.valueOf(config.proxyPort),
                              6, TextField.NUMERIC);
         secret = new TextField("Proxy secret", config.proxySecret, 512, TextField.ANY);
