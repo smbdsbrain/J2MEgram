@@ -2149,6 +2149,19 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
                 {
                     showPhoneBox();
                 }
+                else if (check.error instanceof RpcError
+                        && ((RpcError) check.error).isPasswordNeeded())
+                {
+                    // The code was accepted in an earlier launch but the 2FA
+                    // password never was: the app was closed, or the phone
+                    // ran out of memory, during the minutes-long SRP step.
+                    // The stored auth_key is half-authorized, and only
+                    // auth.checkPassword finishes it - a Retry would just get
+                    // SESSION_PASSWORD_NEEDED again, and a fresh sign-in
+                    // would cost a new SMS code.
+                    Diag.warn("startup: session awaits the 2FA password");
+                    requestPasswordHint();
+                }
                 else
                 {
                     // The session was not refused, it was never checked. Asking
@@ -2160,7 +2173,7 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
                     if (!showCachedDialogsOffline())
                     {
                         showRetryableError("Could not check the session",
-                                           check.error);
+                                           check.error, cmdConnect);
                     }
                     else
                     {
@@ -2175,7 +2188,7 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
                 if (!asked.sameSession()) { dropStale("connect"); return; }
                 if (!showCachedDialogsOffline())
                 {
-                    showRetryableError("Could not connect", error);
+                    showRetryableError("Could not connect", error, cmdConnect);
                 }
                 else
                 {
@@ -2237,7 +2250,7 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
             public void onFailure(Throwable error)
             {
                 if (!asked.sameSession()) { dropStale("auth.sendCode"); return; }
-                showRetryableError("Could not request a code", error);
+                showRetryableError("Could not request a code", error, cmdConnect);
             }
         });
         // Back to the number they typed, which is untouched: nothing was sent,
@@ -2435,16 +2448,34 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
                     dropStale("account.getPassword");
                     return;
                 }
-                showAlertThen("Could not load 2FA", error, codeBox);
+                if (codeBox == null)
+                {
+                    // Connect checks the stored session again. Refresh would
+                    // request dialogs before the password has been accepted.
+                    showRetryableError("Could not load 2FA", error, cmdConnect);
+                }
+                else
+                {
+                    showAlertThen("Could not load 2FA", error, codeBox);
+                }
             }
         });
         if (!submitted)
         {
-            // Reached from the sign-in failure callback, so the code box is
-            // where the user was and pressing Sign in there comes straight back
-            // here with the same SESSION_PASSWORD_NEEDED.
-            showRefused("2FA not loaded", "Press Sign in again in a moment.",
-                    codeBox);
+            if (codeBox == null)
+            {
+                showRetryableError("2FA not loaded",
+                        new java.io.IOException("busy, press Connect in a moment"),
+                        cmdConnect);
+            }
+            else
+            {
+                // Reached from the sign-in failure callback, so the code box
+                // is where the user was and pressing Sign in there comes
+                // straight back here with the same SESSION_PASSWORD_NEEDED.
+                showRefused("2FA not loaded", "Press Sign in again in a moment.",
+                        codeBox);
+            }
         }
     }
 
@@ -2614,7 +2645,7 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
     {
         accountActive = true;
         showRetryableError(title, new IllegalStateException(
-                "still finishing " + worker.busyWith()));
+                "still finishing " + worker.busyWith()), cmdRefresh);
     }
 
     /**
@@ -3001,7 +3032,7 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
                             updateLabel);
                     Diag.warn("using cached dialogs: " + shortMessage(error));
                 }
-                else { showRetryableError("Could not load chats", error); }
+                else { showRetryableError("Could not load chats", error, cmdRefresh); }
             }
         });
         if (submitted)
@@ -12797,7 +12828,7 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
      * heap figures are named instead, because on a handset with no console they
      * are the only evidence the user can pass on.
      */
-    private void showRetryableError(String title, Throwable t)
+    private void showRetryableError(String title, Throwable t, Command retry)
     {
         Form form = new Form(title);
         form.append(shortMessage(t));
@@ -12808,7 +12839,7 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
                         + "\n\nheapFree=" + rt.freeMemory()
                         + " of " + rt.totalMemory()
                 : "\n\nCheck the network connection and try again.");
-        form.addCommand(cmdRefresh);
+        form.addCommand(retry);
         form.addCommand(cmdDiag);
         form.addCommand(cmdSettings);
         form.addCommand(cmdLog);

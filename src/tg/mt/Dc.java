@@ -96,6 +96,12 @@ public final class Dc
     {
         String host = address(dcId);
         if (host == null) { throw new IllegalArgumentException("no HTTP address for dc" + dcId); }
+        return httpUrl(host);
+    }
+
+    /** HTTP uses port 80 even when the selected DC advertises a different TCP port. */
+    public static String httpUrl(String host)
+    {
         // Telegram Desktop also uses the concrete DC address here. The domain
         // form documented by Telegram currently redirects these binary POSTs
         // to core.telegram.org (302), while the DC IP serves the carrier.

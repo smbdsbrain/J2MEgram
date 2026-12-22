@@ -11,7 +11,12 @@ import tg.io.HttpExecutor;
 import tg.io.HttpResponse;
 import tg.io.Transport;
 import tg.mem.MemoryBudget;
+import tg.mt.ConnectionConfig;
+import tg.mt.Dc;
+import tg.mt.DcEndpoint;
 import tg.mt.HttpLink;
+import tg.mt.LinkSpec;
+import tg.plat.MidpLinkFactory;
 
 /** Packet-carrier tests for HTTP and FakeTLS. */
 public final class TransportPhase1Test implements Test
@@ -22,6 +27,7 @@ public final class TransportPhase1Test implements Test
     {
         hmacVector();
         x25519Points();
+        httpEndpoints();
         http();
         fakeTls();
         fakeTlsRecordFraming();
@@ -160,6 +166,28 @@ public final class TransportPhase1Test implements Test
               + "881dc200c9833da726e9376c2e32cff7",
                 HmacSha256.compute(Assert.repeat((byte) 0x0b, 20),
                         Assert.ascii("Hi There")));
+    }
+
+    /** The URL used for POST and the endpoint shown in Diagnostics must agree. */
+    private void httpEndpoints() throws IOException
+    {
+        MidpLinkFactory factory = new MidpLinkFactory();
+        int dc = Dc.BOOTSTRAP_DC_ID;
+        LinkSpec first = factory.create(ConnectionConfig.HTTP, dc, null,
+                new ConnectionConfig(), null);
+        Assert.equal("HTTP bootstrap URL",
+                "http http://" + Dc.address(dc) + ":80/api", first.link.description());
+        Assert.equal("HTTP bootstrap host", Dc.address(dc), first.host);
+        Assert.equal("HTTP bootstrap port", 80, first.port);
+
+        DcEndpoint media = new DcEndpoint(dc, "192.0.2.45", 443, true);
+        LinkSpec learned = factory.create(ConnectionConfig.HTTP, dc, media,
+                new ConnectionConfig(), null);
+        Assert.equal("HTTP uses the address learned from help.getConfig",
+                "http http://192.0.2.45:80/api", learned.link.description());
+        Assert.equal("HTTP media host", media.host, learned.host);
+        Assert.equal("HTTP keeps its own port", 80, learned.port);
+        Assert.isTrue("HTTP preserves the media flag", learned.media);
     }
 
     private void http() throws Exception
