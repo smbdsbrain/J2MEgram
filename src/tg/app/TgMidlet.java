@@ -2173,7 +2173,7 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
                     if (!showCachedDialogsOffline())
                     {
                         showRetryableError("Could not check the session",
-                                           check.error);
+                                           check.error, cmdConnect);
                     }
                     else
                     {
@@ -2188,7 +2188,7 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
                 if (!asked.sameSession()) { dropStale("connect"); return; }
                 if (!showCachedDialogsOffline())
                 {
-                    showRetryableError("Could not connect", error);
+                    showRetryableError("Could not connect", error, cmdConnect);
                 }
                 else
                 {
@@ -2250,7 +2250,7 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
             public void onFailure(Throwable error)
             {
                 if (!asked.sameSession()) { dropStale("auth.sendCode"); return; }
-                showRetryableError("Could not request a code", error);
+                showRetryableError("Could not request a code", error, cmdConnect);
             }
         });
         // Back to the number they typed, which is untouched: nothing was sent,
@@ -2450,10 +2450,9 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
                 }
                 if (codeBox == null)
                 {
-                    // Reached from startup, not from the code box: there
-                    // is no code box to return to, and Retry reconnects
-                    // straight back here.
-                    showRetryableError("Could not load 2FA", error);
+                    // Connect checks the stored session again. Refresh would
+                    // request dialogs before the password has been accepted.
+                    showRetryableError("Could not load 2FA", error, cmdConnect);
                 }
                 else
                 {
@@ -2466,7 +2465,8 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
             if (codeBox == null)
             {
                 showRetryableError("2FA not loaded",
-                        new java.io.IOException("busy, press Retry in a moment"));
+                        new java.io.IOException("busy, press Connect in a moment"),
+                        cmdConnect);
             }
             else
             {
@@ -2645,7 +2645,7 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
     {
         accountActive = true;
         showRetryableError(title, new IllegalStateException(
-                "still finishing " + worker.busyWith()));
+                "still finishing " + worker.busyWith()), cmdRefresh);
     }
 
     /**
@@ -3032,7 +3032,7 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
                             updateLabel);
                     Diag.warn("using cached dialogs: " + shortMessage(error));
                 }
-                else { showRetryableError("Could not load chats", error); }
+                else { showRetryableError("Could not load chats", error, cmdRefresh); }
             }
         });
         if (submitted)
@@ -12828,7 +12828,7 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
      * heap figures are named instead, because on a handset with no console they
      * are the only evidence the user can pass on.
      */
-    private void showRetryableError(String title, Throwable t)
+    private void showRetryableError(String title, Throwable t, Command retry)
     {
         Form form = new Form(title);
         form.append(shortMessage(t));
@@ -12839,7 +12839,7 @@ public class TgMidlet extends MIDlet implements CommandListener, MemoryRelief
                         + "\n\nheapFree=" + rt.freeMemory()
                         + " of " + rt.totalMemory()
                 : "\n\nCheck the network connection and try again.");
-        form.addCommand(cmdRefresh);
+        form.addCommand(retry);
         form.addCommand(cmdDiag);
         form.addCommand(cmdSettings);
         form.addCommand(cmdLog);

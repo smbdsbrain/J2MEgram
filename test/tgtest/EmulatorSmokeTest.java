@@ -103,8 +103,39 @@ public final class EmulatorSmokeTest
 
         Assert.isTrue("back at the start screen", display.getCurrent() == start);
 
+        // The unminified JAR retains the private login method names. Keep the
+        // release build free to rename or inline them.
+        if (TgMidlet.class.getResource("/tg/api/Telegram.class") != null)
+        {
+            passwordHintRetry(midlet, display, start);
+        }
+
         midlet.stop();
         Assert.isTrue("no MIDlet thread outlives destroyApp", quiesced());
+    }
+
+    /** Simulate a lost connection while resuming 2FA, before any code box exists. */
+    private static void passwordHintRetry(Harness midlet, Display display,
+                                          Displayable start) throws Exception
+    {
+        // The worker gets "not connected" from the real client without opening
+        // a socket. Its callback must offer the same Connect command as startup.
+        Method hint = TgMidlet.class.getDeclaredMethod("requestPasswordHint");
+        hint.setAccessible(true);
+        hint.invoke(midlet);
+        Displayable error = awaitChange(display, start);
+        if ("Two-step verification".equals(error.getTitle()))
+        {
+            error = awaitChange(display, error);
+        }
+        Assert.equal("startup password hint failure", "Could not load 2FA",
+                error.getTitle());
+        Command connect = byLabel(start, "Connect");
+        Assert.isTrue("2FA can retry the connection",
+                connect != null && byLabel(error, "Connect") == connect);
+        Assert.isTrue("no dialog refresh before sign-in",
+                byLabel(error, "Refresh") == null);
+        System.out.println("  2FA hint failure offers Connect");
     }
 
     /**
